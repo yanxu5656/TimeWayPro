@@ -20,6 +20,36 @@ void main() {
     coinReward: reward,
   );
 
+  WeeklyGoal stagedGoal({
+    int count = 3,
+    int reward = 100,
+    List<int> completed = const <int>[],
+    List<String> claimed = const <String>[],
+  }) => WeeklyGoal(
+    id: 'staged-goal',
+    title: '完成课程',
+    weekKey: '2026-11-23',
+    createdAt: DateTime(2026, 11, 23),
+    coinReward: reward,
+    milestones: <WeeklyMilestone>[
+      for (int i = 0; i < count; i++)
+        WeeklyMilestone(
+          id: 'stage-$i',
+          title: '阶段 ${i + 1}',
+          sortOrder: i,
+          isCompleted: completed.contains(i),
+        ),
+    ],
+    claimedMilestoneRewards: claimed,
+  );
+
+  Future<void> completeStage(int index) async {
+    final WeeklyGoal current = WeeklyGoal.fromMap(
+      (await db.query('weekly_goals')).single,
+    );
+    await repository.updateWeeklyGoal(current.toggleMilestone('stage-$index'));
+  }
+
   RewardProduct product({int price = 80, int? stock, int? limit}) =>
       RewardProduct(
         id: 'custom',
@@ -96,6 +126,96 @@ void main() {
     final transactions = await repository.getTransactions();
     expect(transactions, hasLength(1));
     expect(transactions.single.amount, 100);
+  });
+
+  test('分段目标完成一部分立即发放该部分金币', () async {
+    await seedGoal(stagedGoal());
+    await completeStage(0);
+
+    final transactions = await repository.getTransactions();
+    expect(transactions, hasLength(1));
+    expect(transactions.single.amount, 34);
+    expect(transactions.single.referenceId, 'staged-goal');
+    final WeeklyGoal stored = WeeklyGoal.fromMap(
+      (await db.query('weekly_goals')).single,
+    );
+    expect(stored.isCompleted, isFalse);
+    expect(stored.rewardClaimedAt, isNull);
+    expect(stored.claimedMilestoneRewards, <String>['stage-0']);
+    expect(stored.claimedCoins, 34);
+  });
+
+  test('分段奖励均分余数，全部完成总额不变', () async {
+    await seedGoal(stagedGoal());
+    await completeStage(0);
+    await completeStage(1);
+    await completeStage(2);
+
+    final transactions = await repository.getTransactions();
+    expect(transactions.map((CoinTransaction item) => item.amount), <int>[
+      33,
+      33,
+      34,
+    ]);
+    expect(
+      transactions.fold<int>(
+        0,
+        (int sum, CoinTransaction item) => sum + item.amount,
+      ),
+      100,
+    );
+    final WeeklyGoal stored = WeeklyGoal.fromMap(
+      (await db.query('weekly_goals')).single,
+    );
+    expect(stored.isCompleted, isTrue);
+    expect(stored.rewardClaimedAt, isNotNull);
+    expect(stored.claimedMilestoneRewards, hasLength(3));
+  });
+
+  test('分段奖励撤销再完成和并发更新均不重复发放', () async {
+    await seedGoal(stagedGoal());
+    await completeStage(0);
+    await completeStage(0);
+    await Future.wait<void>(<Future<void>>[completeStage(1), completeStage(1)]);
+
+    final transactions = await repository.getTransactions();
+    expect(transactions, hasLength(2));
+    expect(
+      transactions.fold<int>(
+        0,
+        (int sum, CoinTransaction item) => sum + item.amount,
+      ),
+      67,
+    );
+  });
+
+  test('一键完成分段目标会结清全部未领取奖励', () async {
+    await seedGoal(stagedGoal());
+    await completeStage(0);
+    final WeeklyGoal partial = WeeklyGoal.fromMap(
+      (await db.query('weekly_goals')).single,
+    );
+    await repository.updateWeeklyGoal(partial.setAllCompleted(true));
+
+    final transactions = await repository.getTransactions();
+    expect(transactions, hasLength(3));
+    expect(
+      transactions.fold<int>(
+        0,
+        (int sum, CoinTransaction item) => sum + item.amount,
+      ),
+      100,
+    );
+  });
+
+  test('旧版已完成分段目标升级后不会重复发放奖励', () async {
+    final WeeklyGoal legacy = stagedGoal(
+      completed: <int>[0, 1, 2],
+    ).copyWith(rewardClaimedAt: DateTime(2026, 11, 28));
+    await seedGoal(legacy);
+    await completeStage(0);
+    await completeStage(1);
+    expect(await repository.getTransactions(), isEmpty);
   });
 
   test('兑换原子扣款入库，重复点击不会透支', () async {

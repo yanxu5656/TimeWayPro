@@ -34,27 +34,65 @@ class RewardRepository {
       final WeeklyGoal current = WeeklyGoal.fromMap(
         Map<String, dynamic>.from(goals[index] as Map),
       );
-      final int reward = current.rewardClaimedAt == null
-          ? updated.coinReward
-          : current.coinReward;
+      final bool rewardsLocked = current.hasClaimedReward;
+      final int reward = rewardsLocked
+          ? current.coinReward
+          : updated.coinReward;
+      final Set<String> completedBefore = current.milestones
+          .where((WeeklyMilestone item) => item.isCompleted)
+          .map((WeeklyMilestone item) => item.id)
+          .toSet();
+      final Set<String> completedNow = updated.milestones
+          .where((WeeklyMilestone item) => item.isCompleted)
+          .map((WeeklyMilestone item) => item.id)
+          .toSet();
+      final List<String> claimedMilestones = List<String>.of(
+        current.claimedMilestoneRewards,
+      );
+      final List<dynamic> ledger = data['coin_transactions'] as List;
       DateTime? claimedAt = current.rewardClaimedAt;
-      if (!current.isCompleted &&
-          updated.isCompleted &&
-          claimedAt == null &&
-          reward > 0) {
-        final List<dynamic> ledger = data['coin_transactions'] as List;
+
+      if (updated.hasMilestones) {
+        for (int i = 0; i < updated.milestones.length; i++) {
+          final WeeklyMilestone milestone = updated.milestones[i];
+          if (!completedNow.contains(milestone.id) ||
+              completedBefore.contains(milestone.id) ||
+              claimedMilestones.contains(milestone.id)) {
+            continue;
+          }
+          final int amount = updated.milestoneReward(i);
+          if (amount < 1) continue;
+          final String transactionId =
+              'weekly_${updated.id}_milestone_${milestone.id}';
+          if (ledger.any((dynamic row) => row['id'] == transactionId)) {
+            continue;
+          }
+          ledger.add(<String, dynamic>{
+            'id': transactionId,
+            'amount': amount,
+            'type': 'weekly_reward',
+            'title': '完成进度：${updated.title} · ${milestone.title}',
+            'reference_id': updated.id,
+            'created_at': DateTime.now().toIso8601String(),
+          });
+          claimedMilestones.add(milestone.id);
+        }
+        if (updated.isCompleted && claimedAt == null && reward > 0) {
+          claimedAt = DateTime.now();
+        }
+      } else if (!current.isCompleted && updated.isCompleted && reward > 0) {
         final String transactionId = 'weekly_${updated.id}';
-        if (!ledger.any((dynamic row) => row['id'] == transactionId)) {
-          final DateTime now = DateTime.now();
+        if (claimedAt == null &&
+            !ledger.any((dynamic row) => row['id'] == transactionId)) {
           ledger.add(<String, dynamic>{
             'id': transactionId,
             'amount': reward,
             'type': 'weekly_reward',
             'title': '完成目标：${updated.title}',
             'reference_id': updated.id,
-            'created_at': now.toIso8601String(),
+            'created_at': DateTime.now().toIso8601String(),
           });
-          claimedAt = now;
+          claimedAt = DateTime.now();
         }
       }
       final WeeklyGoal stored = WeeklyGoal(
@@ -68,6 +106,7 @@ class RewardRepository {
         milestones: updated.milestones,
         coinReward: reward,
         rewardClaimedAt: claimedAt,
+        claimedMilestoneRewards: claimedMilestones,
       );
       goals[index] = stored.toMap();
       return stored;

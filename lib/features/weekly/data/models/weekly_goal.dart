@@ -66,6 +66,7 @@ class WeeklyGoal {
   final List<WeeklyMilestone> milestones;
   final int coinReward;
   final DateTime? rewardClaimedAt;
+  final List<String> claimedMilestoneRewards;
 
   WeeklyGoal({
     required this.id,
@@ -78,6 +79,7 @@ class WeeklyGoal {
     List<WeeklyMilestone> milestones = const <WeeklyMilestone>[],
     this.coinReward = 0,
     this.rewardClaimedAt,
+    this.claimedMilestoneRewards = const <String>[],
   }) : milestones = List<WeeklyMilestone>.unmodifiable(
          milestones.toList()..sort(
            (WeeklyMilestone a, WeeklyMilestone b) =>
@@ -94,6 +96,32 @@ class WeeklyGoal {
              );
 
   bool get hasMilestones => milestones.isNotEmpty;
+
+  bool get hasClaimedReward =>
+      rewardClaimedAt != null || claimedMilestoneRewards.isNotEmpty;
+
+  int get claimedMilestoneCount => claimedMilestoneRewards.length;
+
+  int milestoneReward(int index) {
+    if (!hasMilestones ||
+        coinReward < 1 ||
+        index < 0 ||
+        index >= milestones.length) {
+      return 0;
+    }
+    final int base = coinReward ~/ milestones.length;
+    return base + (index < coinReward % milestones.length ? 1 : 0);
+  }
+
+  int get claimedCoins {
+    int total = 0;
+    for (int i = 0; i < milestones.length; i++) {
+      if (claimedMilestoneRewards.contains(milestones[i].id)) {
+        total += milestoneReward(i);
+      }
+    }
+    return total;
+  }
 
   int get completedMilestones => milestones
       .where((WeeklyMilestone milestone) => milestone.isCompleted)
@@ -117,6 +145,7 @@ class WeeklyGoal {
           .toList(),
       'coin_reward': coinReward,
       'reward_claimed_at': rewardClaimedAt?.toIso8601String(),
+      'claimed_milestone_rewards': claimedMilestoneRewards,
     };
   }
 
@@ -147,6 +176,16 @@ class WeeklyGoal {
       _ => null,
     };
 
+    final List<String> claimedMilestoneRewards = <String>[];
+    final dynamic rawClaims = map['claimed_milestone_rewards'];
+    if (rawClaims is List) {
+      for (final dynamic id in rawClaims) {
+        if (id is String && !claimedMilestoneRewards.contains(id)) {
+          claimedMilestoneRewards.add(id);
+        }
+      }
+    }
+
     return WeeklyGoal(
       id: map['id'],
       title: map['title'],
@@ -160,6 +199,7 @@ class WeeklyGoal {
       rewardClaimedAt: map['reward_claimed_at'] == null
           ? null
           : DateTime.tryParse(map['reward_claimed_at'] as String),
+      claimedMilestoneRewards: claimedMilestoneRewards,
     );
   }
 
@@ -174,6 +214,7 @@ class WeeklyGoal {
     List<WeeklyMilestone>? milestones,
     int? coinReward,
     DateTime? rewardClaimedAt,
+    List<String>? claimedMilestoneRewards,
   }) {
     return WeeklyGoal(
       id: id ?? this.id,
@@ -186,6 +227,8 @@ class WeeklyGoal {
       milestones: milestones ?? this.milestones,
       coinReward: coinReward ?? this.coinReward,
       rewardClaimedAt: rewardClaimedAt ?? this.rewardClaimedAt,
+      claimedMilestoneRewards:
+          claimedMilestoneRewards ?? this.claimedMilestoneRewards,
     );
   }
 

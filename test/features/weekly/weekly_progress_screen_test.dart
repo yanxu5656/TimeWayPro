@@ -58,6 +58,7 @@ void main() {
   Future<void> pumpWeeklyScreen(
     WidgetTester tester, {
     Size size = const Size(390, 900),
+    ThemeData? theme,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -65,7 +66,7 @@ void main() {
       ChangeNotifierProvider<WeeklyProvider>.value(
         value: provider,
         child: MaterialApp(
-          theme: AppTheme.lightTheme,
+          theme: theme ?? AppTheme.lightTheme,
           home: const WeeklyScreen(),
         ),
       ),
@@ -77,8 +78,9 @@ void main() {
   Future<void> openAddGoalSheet(
     WidgetTester tester, {
     Size size = const Size(390, 900),
+    ThemeData? theme,
   }) async {
-    await pumpWeeklyScreen(tester, size: size);
+    await pumpWeeklyScreen(tester, size: size, theme: theme);
     await tester.tap(find.byType(PaperFab));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
@@ -91,6 +93,62 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
   }
+
+  testWidgets('输入目标后单击添加即可保存，不需要第二次确认', (tester) async {
+    await openAddGoalSheet(tester);
+    await tester.enterText(find.byKey(const Key('weekly_goal_title')), '一次添加');
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+
+    expect(provider.total, 4);
+    expect(provider.goals.last.title, '一次添加');
+    expect(find.byKey(const Key('weekly_goal_title')), findsNothing);
+  });
+
+  testWidgets('键盘弹出时单击添加不会被收键盘动作吞掉', (tester) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await openAddGoalSheet(tester);
+    await tester.enterText(find.byKey(const Key('weekly_goal_title')), '键盘遮挡');
+    await tester.ensureVisible(find.text('添加'));
+    await tester.pump();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+
+    expect(provider.total, 4);
+    expect(provider.goals.last.title, '键盘遮挡');
+    expect(find.byKey(const Key('weekly_goal_title')), findsNothing);
+  });
+
+  testWidgets('流光璃境主题单击添加也能立即保存', (tester) async {
+    await openAddGoalSheet(
+      tester,
+      theme: AppTheme.forDesign(
+        AppThemeCatalog.options
+            .firstWhere(
+              (AppThemeOption option) => option.family == ThemeFamily.aurora,
+            )
+            .design,
+      ),
+    );
+    await tester.enterText(find.byKey(const Key('weekly_goal_title')), '玻璃添加');
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+
+    expect(provider.total, 4);
+    expect(provider.goals.last.title, '玻璃添加');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('标题键盘完成键可直接添加目标', (tester) async {
+    await openAddGoalSheet(tester);
+    await tester.enterText(find.byKey(const Key('weekly_goal_title')), '键盘添加');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(provider.total, 4);
+    expect(provider.goals.last.title, '键盘添加');
+  });
 
   testWidgets('可创建阶段目标，逐点打卡后自动完成', (tester) async {
     await openAddGoalSheet(tester);

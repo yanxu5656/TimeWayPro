@@ -11,7 +11,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12.2-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%2024%2B-3DDC84?logo=android&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/Version-1.13.0-A84E2B)](#版本迭代)
+[![Version](https://img.shields.io/badge/Version-1.13.1-A84E2B)](#版本迭代)
 [![Release](https://img.shields.io/badge/Release-下载安装包-A84E2B?logo=github)](https://github.com/yanxu5656/TimeWayPro/releases)
 
 <p>
@@ -159,6 +159,15 @@ TimeWayPro（中文名「时途」）是一款基于 Flutter 开发的时间管�
 ---
 
 ## 版本迭代
+
+### v1.13.1 — 周任务确认修复与分段即时奖励
+*2026-11-30*
+
+- **修复重复确认**：周任务表单聚焦输入框时，点击添加不再先触发输入框失焦与弹窗重排，第一次点击即可保存；空标题会立即显示校验提示
+- **分段即时到账**：阶段与次数打卡改为完成一个打卡点即发放对应金币，总奖励均分，余数依次分配给前面的打卡点
+- **可靠领取记录**：每个打卡点使用独立唯一流水，撤销后重新完成、一键完成剩余打卡、并发操作与重启均不会重复发奖；已产生奖励后锁定金额与打卡结构
+- **界面与兼容**：目标卡片实时显示已获得金币，商店余额与明细同步更新；旧版已领取奖励的目标升级后保持原状态
+- **回归验证**：新增键盘弹起单击添加、玻璃主题添加、部分发奖、余数分配、防重复与端到端商店流水测试，完整套件 **355** 项通过，`flutter analyze` 无告警
 
 ### v1.13.0 — 流光璃境材质与形态重构
 *2026-11-28*

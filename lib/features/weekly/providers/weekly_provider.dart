@@ -172,6 +172,7 @@ class WeeklyProvider extends ChangeNotifier {
           (updated.coinReward > 0 || updated.rewardClaimedAt != null)) {
         final WeeklyGoal stored = await rewards!.updateWeeklyGoal(updated);
         nextGoals[index] = stored;
+        notifyListeners();
       } else {
         await _repository.update(updated);
       }

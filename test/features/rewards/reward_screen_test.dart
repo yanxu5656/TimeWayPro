@@ -62,6 +62,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('分段目标完成一个阶段后立即显示部分金币并可消费', (tester) async {
+    await pumpSeededApp(tester);
+    await switchToTab(tester, '每周');
+    await tester.tap(find.byType(PaperFab));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.enterText(find.byKey(const Key('weekly_goal_title')), '分段课程');
+    await tester.tap(find.byKey(const Key('weekly_reward_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('weekly_coin_reward')));
+    await tester.enterText(find.byKey(const Key('weekly_coin_reward')), '100');
+    await tester.tap(find.byKey(const Key('weekly_progress_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('添加'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('添加'));
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('weekly_goal_title')), findsNothing);
+    expect(find.text('请输入 1–999999 金币'), findsNothing);
+    final WeeklyProvider weekly = tester
+        .element(find.text('每周目标'))
+        .read<WeeklyProvider>();
+    expect(weekly.goals.last.title, '分段课程');
+    expect(weekly.goals.last.coinReward, 100);
+    expect(weekly.goals.last.hasMilestones, isTrue);
+
+    await tapAndFlush(tester, find.text('阶段 1'));
+    expect(weekly.goals.last.claimedCoins, 34);
+    expect(find.text('已获得 34/100 金币'), findsOneWidget);
+
+    await switchToTab(tester, '商店');
+    expect(find.text('34'), findsOneWidget);
+    await tester.tap(find.text('明细'));
+    await tester.pump();
+    expect(find.text('完成进度：分段课程 · 阶段 1'), findsOneWidget);
+    expect(find.text('+34'), findsOneWidget);
+  });
+
   testWidgets('自定义奖励可正常删除且不出现奖励不存在', (tester) async {
     await pumpSeededApp(tester);
     await switchToTab(tester, '商店');

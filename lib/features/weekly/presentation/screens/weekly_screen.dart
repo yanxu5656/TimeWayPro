@@ -433,8 +433,12 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
               Padding(
                 padding: const EdgeInsets.only(left: 26, top: 6),
                 child: Text(
-                  goal.rewardClaimedAt != null
+                  goal.rewardClaimedAt != null && goal.isCompleted
                       ? '已领取 ${goal.coinReward} 金币'
+                      : goal.hasMilestones
+                      ? (goal.claimedMilestoneCount > 0
+                            ? '已获得 ${goal.claimedCoins}/${goal.coinReward} 金币'
+                            : '分段完成奖励 ${goal.coinReward} 金币')
                       : '完成奖励 ${goal.coinReward} 金币',
                   key: Key('weekly_reward_${goal.id}'),
                   style: AppText.caption.copyWith(
@@ -686,7 +690,7 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
                       title: title,
                       milestones: milestones,
                       progressMode: progressMode,
-                      coinReward: goal.rewardClaimedAt != null
+                      coinReward: goal.hasClaimedReward
                           ? goal.coinReward
                           : coinReward,
                     ),
@@ -732,7 +736,11 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
   late WeeklyProgressMode _mode;
   late List<WeeklyMilestone> _milestones;
   String? _countError;
+  String? _titleError;
   bool _saving = false;
+
+  bool get _rewardLocked => widget.initial?.hasClaimedReward ?? false;
+  bool get _progressLocked => _rewardLocked && _progressEnabled;
 
   @override
   void initState() {
@@ -842,7 +850,14 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
           autofocus: true,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
-          decoration: const InputDecoration(hintText: '这周想完成什么'),
+          onTapOutside: (_) {},
+          onChanged: (_) {
+            if (_titleError != null) setState(() => _titleError = null);
+          },
+          decoration: InputDecoration(
+            hintText: '这周想完成什么',
+            errorText: _titleError,
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         PaperCard(
@@ -855,13 +870,15 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
               contentPadding: EdgeInsets.zero,
               title: const Text('完成奖励金币'),
               subtitle: Text(
-                widget.initial?.rewardClaimedAt != null
-                    ? '奖励已领取，金额不可修改'
+                widget.initial?.hasClaimedReward ?? false
+                    ? '已领取部分奖励，奖励设置不可修改'
+                    : _progressEnabled
+                    ? '每完成一个阶段或打卡点，立即按比例到账'
                     : '全部完成后一次性到账，可在商店兑换奖励',
               ),
               value: _rewardEnabled,
               activeThumbColor: context.colors.primary,
-              onChanged: _saving || widget.initial?.rewardClaimedAt != null
+              onChanged: _saving || _rewardLocked
                   ? null
                   : (bool value) => setState(() {
                       _rewardEnabled = value;
@@ -875,7 +892,7 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
           TextField(
             key: const Key('weekly_coin_reward'),
             controller: _coinController,
-            enabled: widget.initial?.rewardClaimedAt == null,
+            enabled: !_rewardLocked,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             inputFormatters: <TextInputFormatter>[
@@ -884,6 +901,7 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
             maxLength: 6,
             onChanged: (_) => setState(() => _coinError = null),
             onSubmitted: (_) => _submit(),
+            onTapOutside: (_) {},
             decoration: InputDecoration(
               labelText: '奖励金币',
               prefixIcon: const Icon(Icons.monetization_on_outlined, size: 20),
@@ -903,10 +921,14 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
               key: const Key('weekly_progress_switch'),
               contentPadding: EdgeInsets.zero,
               title: const Text('分段完成'),
-              subtitle: const Text('拆成阶段，或按次数逐点打卡'),
+              subtitle: Text(
+                _progressLocked ? '已产生分段奖励，打卡点结构不可修改' : '拆成阶段，或按次数逐点打卡',
+              ),
               value: _progressEnabled,
               activeThumbColor: context.colors.primary,
-              onChanged: _saving ? null : _setProgressEnabled,
+              onChanged: _saving || _progressLocked
+                  ? null
+                  : _setProgressEnabled,
             ),
           ),
         ),
@@ -918,12 +940,13 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
               Segment<WeeklyProgressMode>(WeeklyProgressMode.count, '按次数'),
             ],
             value: _mode,
-            onChanged: _saving ? (_) {} : _changeMode,
+            onChanged: _saving || _progressLocked ? (_) {} : _changeMode,
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
             key: const Key('weekly_milestone_count'),
             controller: _countController,
+            enabled: !_progressLocked,
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.done,
             inputFormatters: <TextInputFormatter>[
@@ -932,6 +955,7 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
             maxLength: 2,
             onChanged: (_) => setState(() => _refreshMilestones()),
             onSubmitted: (_) => _submit(),
+            onTapOutside: (_) {},
             decoration: InputDecoration(
               labelText: _mode == WeeklyProgressMode.stages ? '阶段数量' : '打卡次数',
               hintText: '1–$_maxMilestones',
@@ -1033,7 +1057,10 @@ class _WeeklyGoalSheetState extends State<_WeeklyGoalSheet> {
   Future<void> _submit() async {
     if (_saving) return;
     final String title = _controller.text.trim();
-    if (title.isEmpty) return;
+    if (title.isEmpty) {
+      setState(() => _titleError = '请填写目标内容');
+      return;
+    }
     if (_progressEnabled && _parsedCount == null) {
       setState(() => _countError = '请输入 1–$_maxMilestones');
       return;
