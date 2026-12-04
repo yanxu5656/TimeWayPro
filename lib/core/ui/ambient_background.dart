@@ -93,6 +93,7 @@ class _AuroraLayerState extends State<_AuroraLayer>
                 animation: _controller,
                 builder: (BuildContext context, Widget? child) {
                   final double phase = _controller.value * math.pi * 2;
+                  final double orbScale = widget.atmosphere.isLight ? 0.56 : 1.0;
                   return Stack(
                     fit: StackFit.expand,
                     children: <Widget>[
@@ -104,7 +105,7 @@ class _AuroraLayerState extends State<_AuroraLayer>
                         ),
                         1.34,
                         0.9,
-                        0.78,
+                        0.78 * orbScale,
                       ),
                       _lightField(
                         widget.atmosphere.orbs[1],
@@ -114,7 +115,7 @@ class _AuroraLayerState extends State<_AuroraLayer>
                         ),
                         1.12,
                         0.78,
-                        0.67,
+                        0.67 * orbScale,
                       ),
                       _lightField(
                         widget.atmosphere.orbs[2],
@@ -124,7 +125,7 @@ class _AuroraLayerState extends State<_AuroraLayer>
                         ),
                         1.2,
                         0.72,
-                        0.48,
+                        0.48 * orbScale,
                       ),
                       _lightField(
                         widget.atmosphere.orbs[3],
@@ -134,15 +135,16 @@ class _AuroraLayerState extends State<_AuroraLayer>
                         ),
                         0.96,
                         0.66,
-                        0.5,
+                        0.5 * orbScale,
                       ),
-                      const Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                            painter: _AtmosphereGrainPainter(),
+                      if (!widget.atmosphere.isLight)
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _AtmosphereGrainPainter(),
+                            ),
                           ),
                         ),
-                      ),
                       Positioned.fill(
                         child: IgnorePointer(
                           child: DecoratedBox(
@@ -153,9 +155,16 @@ class _AuroraLayerState extends State<_AuroraLayer>
                                 colors: <Color>[
                                   Colors.transparent,
                                   Colors.transparent,
-                                  Colors.black.withValues(alpha: 0.3),
+                                  (widget.atmosphere.isLight
+                                          ? widget.atmosphere.background
+                                          : Colors.black)
+                                      .withValues(
+                                        alpha: widget.atmosphere.isLight
+                                            ? 0.28
+                                            : 0.30,
+                                      ),
                                 ],
-                                stops: <double>[0, 0.62, 1],
+                                stops: const <double>[0, 0.62, 1],
                               ),
                             ),
                           ),

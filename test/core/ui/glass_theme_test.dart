@@ -235,4 +235,23 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Gemini 日间与夜间毛玻璃主题正常渲染且无异常', (WidgetTester tester) async {
+    for (final String id in <String>['gemini_light', 'gemini_dark']) {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(ThemeProvider.storageKey, id);
+      final ThemeProvider provider = ThemeProvider(preferences: prefs);
+      await provider.loadTheme();
+      addTearDown(provider.dispose);
+
+      await tester.pumpWidget(_glassHarness(provider));
+      expect(find.byType(AmbientBackground), findsOneWidget);
+      expect(find.byType(GlassSurface), findsWidgets);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        Colors.transparent,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
 }

@@ -62,10 +62,8 @@ class ThemePicker extends StatelessWidget {
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
                 final double spacing = AppSpacing.xs;
-                final bool wide = family == ThemeFamily.aurora;
-                final double width = wide
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - spacing) / 2;
+                const bool wide = false;
+                final double width = (constraints.maxWidth - spacing) / 2;
                 return Wrap(
                   spacing: spacing,
                   runSpacing: spacing,
@@ -264,11 +262,15 @@ class _ThemePreview extends StatelessWidget {
                       color: atmosphere.glassFill.withValues(alpha: 0.78),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: atmosphere.highlight.withValues(alpha: 0.28),
+                        color: atmosphere.highlight.withValues(
+                          alpha: atmosphere.isLight ? 0.72 : 0.28,
+                        ),
                       ),
                       boxShadow: <BoxShadow>[
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
+                          color: Colors.black.withValues(
+                            alpha: atmosphere.isLight ? 0.08 : 0.30,
+                          ),
                           blurRadius: 14,
                           offset: const Offset(0, 7),
                         ),

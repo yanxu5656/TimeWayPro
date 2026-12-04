@@ -10,15 +10,15 @@ double _contrast(Color a, Color b) {
 
 void main() {
   test('目录包含五种风格且 ID 唯一', () {
-    expect(AppThemeCatalog.options, hasLength(11));
+    expect(AppThemeCatalog.options, hasLength(13));
     expect(
       AppThemeCatalog.options.map((AppThemeOption option) => option.id).toSet(),
-      hasLength(11),
+      hasLength(13),
     );
     for (final ThemeFamily family in ThemeFamily.values) {
       expect(
         AppThemeCatalog.byFamily(family).length,
-        family == ThemeFamily.warm || family == ThemeFamily.aurora ? 1 : 3,
+        family == ThemeFamily.warm ? 1 : 3,
       );
     }
     expect(AppThemeCatalog.defaultOption.id, 'warm_paper');

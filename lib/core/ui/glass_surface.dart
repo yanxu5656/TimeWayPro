@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
 import '../theme/app_theme.dart';
 import 'ui_effects.dart';
@@ -68,13 +69,17 @@ class _GlassSurfaceState extends State<GlassSurface> {
         boxShadow: widget.shadow
             ? <BoxShadow>[
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.42),
-                  blurRadius: 26,
+                  color: Colors.black.withValues(
+                    alpha: atmosphere.isLight ? 0.08 : 0.42,
+                  ),
+                  blurRadius: atmosphere.isLight ? 22 : 26,
                   spreadRadius: -6,
-                  offset: const Offset(0, 14),
+                  offset: Offset(0, atmosphere.isLight ? 10 : 14),
                 ),
                 BoxShadow(
-                  color: atmosphere.glow.withValues(alpha: 0.24),
+                  color: atmosphere.glow.withValues(
+                    alpha: atmosphere.isLight ? 0.14 : 0.24,
+                  ),
                   blurRadius: 34,
                   spreadRadius: -10,
                   offset: const Offset(0, 8),
@@ -120,52 +125,99 @@ class _GlassSurfaceState extends State<GlassSurface> {
                                 ? 0
                                 : atmosphere.blurSigma *
                                       (tier == UiEffectTier.reduced ? 0.72 : 1);
-                            return BackdropFilter(
-                              filter: ui.ImageFilter.blur(
-                                sigmaX: sigma,
-                                sigmaY: sigma,
-                              ),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: radius,
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors:
-                                        widget.gradient ??
-                                        <Color>[
-                                          base.withValues(alpha: 0.58),
-                                          base.withValues(alpha: 0.34),
-                                        ],
-                                  ),
-                                ),
-                                child: Stack(
-                                  children: <Widget>[
-                                    Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: CustomPaint(
-                                          painter: _GlassOpticsPainter(
-                                            radius: radius,
-                                            light: light,
-                                            border: atmosphere.glassBorder,
-                                            highlight: atmosphere.highlight,
-                                            accent:
-                                                widget.rimColor ??
-                                                context.colors.accent,
+                            final bool useShaderGlass =
+                                widget.blur &&
+                                tier == UiEffectTier.full &&
+                                ui.ImageFilter.isShaderFilterSupported;
+                            final Widget inner = DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: radius,
+                                gradient: widget.gradient != null
+                                    ? LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: widget.gradient!,
+                                      )
+                                    : useShaderGlass
+                                    ? null
+                                    : LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: <Color>[
+                                          base.withValues(
+                                            alpha: atmosphere.isLight
+                                                ? 0.72
+                                                : 0.58,
                                           ),
+                                          base.withValues(
+                                            alpha: atmosphere.isLight
+                                                ? 0.50
+                                                : 0.34,
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                              child: Stack(
+                                children: <Widget>[
+                                  Positioned.fill(
+                                    child: IgnorePointer(
+                                      child: CustomPaint(
+                                        painter: _GlassOpticsPainter(
+                                          radius: radius,
+                                          light: light,
+                                          border: atmosphere.glassBorder,
+                                          highlight: atmosphere.highlight,
+                                          accent:
+                                              widget.rimColor ??
+                                              context.colors.accent,
+                                          isLight: atmosphere.isLight,
                                         ),
                                       ),
                                     ),
-                                    if (widget.padding == null)
-                                      child!
-                                    else
-                                      Padding(
-                                        padding: widget.padding!,
-                                        child: child!,
-                                      ),
-                                  ],
-                                ),
+                                  ),
+                                  if (widget.padding == null)
+                                    child!
+                                  else
+                                    Padding(
+                                      padding: widget.padding!,
+                                      child: child!,
+                                    ),
+                                ],
                               ),
+                            );
+                            if (!useShaderGlass) {
+                              return BackdropFilter(
+                                filter: ui.ImageFilter.blur(
+                                  sigmaX: sigma,
+                                  sigmaY: sigma,
+                                ),
+                                child: inner,
+                              );
+                            }
+                            final double lightAngle = math.atan2(
+                              light.y,
+                              light.x,
+                            );
+                            return LiquidGlass.withOwnLayer(
+                              shape: LiquidRoundedSuperellipse(
+                                borderRadius: radius.topLeft.x,
+                              ),
+                              settings: LiquidGlassSettings(
+                                glassColor: base.withValues(
+                                  alpha: atmosphere.glassTintAlpha,
+                                ),
+                                thickness: atmosphere.thickness,
+                                blur: sigma,
+                                chromaticAberration:
+                                    atmosphere.chromaticAberration,
+                                lightAngle: lightAngle,
+                                lightIntensity: atmosphere.lightIntensity,
+                                ambientStrength: atmosphere.ambientStrength,
+                                refractiveIndex: atmosphere.refractiveIndex,
+                                saturation: atmosphere.saturation,
+                              ),
+                              clipBehavior: Clip.none,
+                              child: inner,
                             );
                           },
                       child: child,
@@ -194,6 +246,7 @@ class _GlassOpticsPainter extends CustomPainter {
     required this.border,
     required this.highlight,
     required this.accent,
+    required this.isLight,
   });
 
   final BorderRadius radius;
@@ -201,6 +254,7 @@ class _GlassOpticsPainter extends CustomPainter {
   final Color border;
   final Color highlight;
   final Color accent;
+  final bool isLight;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -214,8 +268,8 @@ class _GlassOpticsPainter extends CustomPainter {
         center: light,
         radius: math.max(size.width, size.height) * 0.72,
         colors: <Color>[
-          highlight.withValues(alpha: 0.15),
-          highlight.withValues(alpha: 0.045),
+          highlight.withValues(alpha: isLight ? 0.30 : 0.15),
+          highlight.withValues(alpha: isLight ? 0.08 : 0.045),
           Colors.transparent,
         ],
         stops: const <double>[0, 0.34, 1],
@@ -224,15 +278,15 @@ class _GlassOpticsPainter extends CustomPainter {
 
     final Paint rim = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15
+      ..strokeWidth = isLight ? 1.25 : 1.15
       ..shader = ui.Gradient.linear(
         rect.topLeft,
         rect.bottomRight,
         <Color>[
-          highlight.withValues(alpha: 0.62),
-          border.withValues(alpha: 0.14),
-          accent.withValues(alpha: 0.36),
-          highlight.withValues(alpha: 0.12),
+          highlight.withValues(alpha: isLight ? 0.90 : 0.62),
+          border.withValues(alpha: isLight ? 0.38 : 0.14),
+          accent.withValues(alpha: isLight ? 0.24 : 0.36),
+          highlight.withValues(alpha: isLight ? 0.42 : 0.12),
         ],
         <double>[0, 0.36, 0.78, 1],
       );
@@ -241,7 +295,7 @@ class _GlassOpticsPainter extends CustomPainter {
     final Paint innerRim = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7
-      ..color = Colors.white.withValues(alpha: 0.07);
+      ..color = Colors.white.withValues(alpha: isLight ? 0.32 : 0.07);
     canvas.drawRRect(rounded.deflate(2), innerRim);
 
     final Paint glint = Paint()
@@ -253,7 +307,7 @@ class _GlassOpticsPainter extends CustomPainter {
         focal + Offset(size.width * 0.22, 0),
         <Color>[
           Colors.transparent,
-          highlight.withValues(alpha: 0.44),
+          highlight.withValues(alpha: isLight ? 0.72 : 0.44),
           Colors.transparent,
         ],
         const <double>[0, 0.5, 1],
@@ -270,6 +324,7 @@ class _GlassOpticsPainter extends CustomPainter {
         oldDelegate.border != border ||
         oldDelegate.highlight != highlight ||
         oldDelegate.accent != accent ||
+        oldDelegate.isLight != isLight ||
         oldDelegate.radius != radius;
   }
 }

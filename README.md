@@ -11,7 +11,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12.2-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%2024%2B-3DDC84?logo=android&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/Version-1.13.1-A84E2B)](#版本迭代)
+[![Version](https://img.shields.io/badge/Version-1.13.2-A84E2B)](#版本迭代)
 [![Release](https://img.shields.io/badge/Release-下载安装包-A84E2B?logo=github)](https://github.com/yanxu5656/TimeWayPro/releases)
 
 <p>
@@ -159,6 +159,12 @@ TimeWayPro（中文名「时途」）是一款基于 Flutter 开发的时间管�
 ---
 
 ## 版本迭代
+
+### v1.13.2 — Gemini iOS 液态毛玻璃主题与真实折射材质
+*2026-12-04*
+
+- **真实折射渲染**：接入 `liquid_glass_renderer` Fragment Shader 引擎，`GlassSurface` 在支持 Impeller 的设备上启用超椭圆倒角折射、色散、饱和度增强与跟随指针/触控的镜面高光，并在低档位与测试环境自动回退 `BackdropFilter`
+- **Gemini 双态毛玻璃**：在「液态玻璃」分组新增 **Gemini 晨曦**（日间高透乳白磨砂）与 **Gemini 星云**（夜间深邃星云折射），同步优化日间动态光场与浅色玻璃阴影表现
 
 ### v1.13.1 — 周任务确认修复与分段即时奖励
 *2026-11-30*
