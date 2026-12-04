@@ -129,7 +129,7 @@ class PaperCard extends StatelessWidget {
         margin: margin,
         fill: fill,
         rimColor: tint,
-        blur: tone != PaperTone.raised,
+        blur: false,
         shadow: tone == PaperTone.row,
         interactiveLight: onTap != null || onLongPress != null,
         child: child,

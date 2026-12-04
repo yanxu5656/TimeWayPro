@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.13.2+26
+version: 1.13.3+27
 
 environment:
   sdk: ^3.12.2
@@ -65,8 +65,6 @@ dependencies:
 
   # 文件选择
   file_picker: ^8.1.7
-  liquid_glass_renderer: 0.2.0-dev.4
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -88,6 +86,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  shaders:
+    - assets/shaders/glass_rim.frag
 
   # 静白志设计系统的两套衬线字体，由 tool/subset_fonts.py 从可变字体
   # 实例化 + 子集化生成（改字符集后重跑脚本，不要手改这些文件）：

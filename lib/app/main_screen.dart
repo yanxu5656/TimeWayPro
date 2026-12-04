@@ -96,11 +96,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // "我这一页现在是不是可见"。IndexedStack 会保活全部页面，
     // 只看"有没有被 build"的话，非首屏的入场动画会在启动瞬间播完，
     // 用户切过去时什么也看不到。
-    return TabVisibility(
-      index: _currentIndex,
-      child: NavBarInset(
-        height: _navBarHeight,
-        child: Scaffold(
+    final Widget scaffold = Scaffold(
           backgroundColor: context.isGlass
               ? Colors.transparent
               : Theme.of(context).scaffoldBackgroundColor,
@@ -177,7 +173,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               if (index == 7) context.read<RewardProvider>().load();
             },
           ),
-        ),
+        );
+    return TabVisibility(
+      index: _currentIndex,
+      child: NavBarInset(
+        height: _navBarHeight,
+        child: context.isGlass ? BackdropGroup(child: scaffold) : scaffold,
       ),
     );
   }

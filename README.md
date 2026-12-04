@@ -11,7 +11,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.44-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.12.2-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%2024%2B-3DDC84?logo=android&logoColor=white)](#环境要求)
-[![Version](https://img.shields.io/badge/Version-1.13.2-A84E2B)](#版本迭代)
+[![Version](https://img.shields.io/badge/Version-1.13.3-A84E2B)](#版本迭代)
 [![Release](https://img.shields.io/badge/Release-下载安装包-A84E2B?logo=github)](https://github.com/yanxu5656/TimeWayPro/releases)
 
 <p>
@@ -159,6 +159,12 @@ TimeWayPro（中文名「时途」）是一款基于 Flutter 开发的时间管�
 ---
 
 ## 版本迭代
+
+### v1.13.3 — 预加载光学边缘 Shader 与毛玻璃流畅度重构
+*2026-12-04*
+
+- **零闪烁预加载 Shader**：移除重型第三方折射依赖，改用自研单 Pass SDF 光学边缘着色器（`assets/shaders/glass_rim.frag`）并在启动时预加载，彻底消除切页与弹窗打开时的加载闪烁
+- **滑动满帧优化**：列表卡片（`PaperCard`）关闭逐项背景截屏，改用高透磨砂渐变与光学边缘高光；底部悬浮导航栏、FAB 与分段控件共享 `BackdropGroup` 单次背景模糊采样
 
 ### v1.13.2 — Gemini iOS 液态毛玻璃主题与真实折射材质
 *2026-12-04*
